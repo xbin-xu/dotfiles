@@ -211,14 +211,26 @@ exist_cmd lazygit && alias lg='lazygit'
 exist_cmd python && alias py='python'
 exist_cmd ipython && alias ipy='ipython'
 exist_cmd explorer && exist_cmd cmd_deal_path && {
-    alias er='cmd_deal_path explorer'
+    function er() {
+        if [ $# -eq 0 ] || [ -e "$1" ]; then
+            cmd_deal_path explorer "$@"
+            local rc=$?
+            # 126/127: explorer could not be executed at all — real errors
+            if [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ]; then
+                return "$rc"
+            fi
+            return 0
+        fi
+        echo "er: $1: no such file or directory" >&2
+        return 1
+    }
 }
 exist_cmd wsl && {
     export WSL="//wsl$/Ubuntu"
     alias tmux='wsl tmux'
     alias fish='wsl fish'
     function cdw() {
-        builtin cd -- "${WSL}/$*" || return
+        \builtin cd -- "${WSL}/$*" || return
     }
 }
 exist_cmd claude && {

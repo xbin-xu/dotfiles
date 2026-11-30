@@ -1,12 +1,18 @@
 # shellcheck disable=SC2148
 
+# Interactive guard
+# ------------------------------------------------------------------------------
+[[ $- == *i* ]] || return
+
 # Functions
 # ------------------------------------------------------------------------------
 # source_file: source file if readable
 # Usage: source_file <file>
 function source_file() {
     # shellcheck disable=SC1090
-    [[ -r "$1" ]] && . "$1"
+    if [[ -r "$1" ]]; then
+        . "$1"
+    fi
 }
 
 # command_not_found_handle hook for WSL
@@ -30,6 +36,52 @@ fi
 # Source alias
 # ------------------------------------------------------------------------------
 source_file "$HOME/.bash_aliases"
+
+# Shell & History
+# ------------------------------------------------------------------------------
+# Edit mode: emacs(default)/vi
+# set -o vi   # enable vi mode
+# set +o vi   # disable vi mode
+
+# History
+shopt -s histappend # Append instead of overwrite
+export HISTSIZE=2000
+export HISTFILESIZE=2000
+# export HISTFILE=${HOME}/.bash_history
+# export HISTTIMEFORMAT="%F %T "
+export HISTCONTROL=ignoredups:erasedups # Remove duplicate
+# export HISTIGNORE="&:[ ]*:exit:ls:bg:fg:history:clear"
+
+# Sync history before echo prompt.
+function __history_sync() {
+    \builtin local -r retval="$?"
+    \builtin history -a
+    \builtin history -c
+    \builtin history -r
+    return "${retval}"
+}
+if [[ ${PROMPT_COMMAND:-}${STARSHIP_PROMPT_COMMAND:-} != *"__history_sync"* ]]; then
+    PROMPT_COMMAND="__history_sync${PROMPT_COMMAND:+;${PROMPT_COMMAND#;}}"
+fi
+
+# Environment
+# ------------------------------------------------------------------------------
+# Proxy
+proxy_set &>/dev/null
+
+# LC_ALL
+# "LC_ALL=C" will caused starship can't wrap command in a new line
+# see: https://github.com/starship/starship/issues/5881
+# export LC_ALL=C
+export LANG=en_US.UTF-8
+
+# EDITOR
+export EDITOR=nvim
+
+# PATH
+# https://github.com/daipeihust/im-select
+IM_SELECT_PATH="/usr/local/bin"
+export PATH="$IM_SELECT_PATH:$PATH"
 
 # CLI integration
 # ------------------------------------------------------------------------------
@@ -56,7 +108,7 @@ exist_cmd yazi && {
         tmp="$(mktemp -t "yazi-cwd.XXXXXX")"
         command yazi "$@" --cwd-file="$tmp"
         IFS= read -r -d '' cwd <"$tmp"
-        [ "$cwd" != "$PWD" ] && [ -d "$cwd" ] && builtin cd -- "$cwd" || builtin true
+        [ "$cwd" != "$PWD" ] && [ -d "$cwd" ] && \builtin cd -- "$cwd" || \builtin true
         command rm -f -- "$tmp"
     }
 }
@@ -67,44 +119,16 @@ exist_cmd herdr && {
 
     # herdr can't see Git Bash's cd, so report the real cwd via OSC 7
     if [ -n "${HERDR_PANE_ID:-}" ] && exist_cmd cygpath; then
-        __herdr_osc7() { printf '\e]7;file:///%s\a' "$(cygpath -m "$PWD")"; }
-        export PROMPT_COMMAND="__herdr_osc7${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
+        function __herdr_osc7() {
+            \builtin local -r retval="$?"
+            printf '\e]7;file:///%s\a' "$(cygpath -m "$PWD")"
+            return "${retval}"
+        }
+        if [[ ${PROMPT_COMMAND:-} != *"__herdr_osc7"* ]]; then
+            PROMPT_COMMAND="__herdr_osc7${PROMPT_COMMAND:+;${PROMPT_COMMAND#;}}"
+        fi
     fi
 }
-
-# Set/Export
-# ------------------------------------------------------------------------------
-# LC_ALL
-# "LC_ALL=C" will caused starship can't wrap command in a new line
-# see: https://github.com/starship/starship/issues/5881
-# export LC_ALL=C
-export LANG=en_US.UTF-8
-
-# Edit mode: emacs(default)/vi
-# set -o vi   # enable vi mode
-# set +o vi   # disable vi mode
-
-# Proxy
-proxy_set &>/dev/null
-
-# EDITOR
-export EDITOR=nvim
-
-# History
-shopt -s histappend # Append instead of overwrite
-export HISTSIZE=2000
-export HISTFILESIZE=2000
-# export HISTFILE=${HOME}/.bash_history
-# export HISTTIMEFORMAT="%F %T "
-export HISTCONTROL=ignoredups:erasedups # Remove duplicate
-# export HISTIGNORE="&:[ ]*:exit:ls:bg:fg:history:clear"
-# Sync history before echo prompt
-export PROMPT_COMMAND="history -a; history -c; history -r; $PROMPT_COMMAND"
-
-# PATH
-# https://github.com/daipeihust/im-select
-IM_SELECT_PATH="/usr/local/bin"
-export PATH="$IM_SELECT_PATH:$PATH"
 
 # Source local file
 # ------------------------------------------------------------------------------
