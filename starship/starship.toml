@@ -3,11 +3,11 @@
 
 format = """
 $os\
+$shell\
 $directory\
 $git_branch\
 $time\
-$character
-"""
+$character"""
 
 # Inserts a blank line between shell prompts
 add_newline = false
@@ -30,6 +30,11 @@ Arch = "󰣇"
 CentOS = ""
 Debian = "󰣚"
 Redhat = "󱄛"
+
+[shell]
+disabled = true
+format = "[$indicator]($style) "
+style = 'fg:blue bold'
 
 [directory]
 truncation_length = 1
