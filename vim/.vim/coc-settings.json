@@ -1,12 +1,6 @@
 {
     "coc.preferences.formatOnSave": true,
     "suggest.filterGraceful": true,
-    "yank.highlight.enable": true,
-    "yank.highlight.duration": 150,
-    "yank.list.maxsize": 300,
-    "yank.enableCompletion": true,
-    "yank.priority": 90,
-    "yank.limit": 3,
     "explorer.icon.enableNerdfont": true,
     "explorer.file.showHiddenFiles": true,
     "explorer.file.column.indent.indentLine": true,

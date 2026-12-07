@@ -33,7 +33,6 @@ set guifont=JetBrainsMono\ Nerd\ Font\ 11
 "         autocmd ColorScheme * call onedark#set_highlight("Normal", { "fg": s:white }) " `bg` will not be styled since there is no `bg` setting
 "     augroup END
 " endif
-colorscheme onedark
 
 " Syntax
 "---------------------------------------------------------
@@ -414,12 +413,6 @@ call plug#begin('~/.vim/plugged')
 " Colorschemes
 "---------------------------------------------------------
 Plug 'joshdick/onedark.vim'
-" if empty(glob('~/.vim/colors/onedark.vim'))
-"     call system('cp ~/.vim/plugged/onedark.vim/colors/onedark.vim ~/.vim/colors/onedark.vim')
-" endif
-" if empty(glob('~/.vim/autoload/onedark.vim'))
-"     call system('cp ~/.vim/plugged/onedark.vim/autoload/onedark.vim ~/.vim/autoload/onedark.vim')
-" endif
 
 " GUI enhancements
 "---------------------------------------------------------
@@ -473,6 +466,7 @@ Plug 'junegunn/vim-easy-align'      " easy align
 Plug 'voldikss/vim-translator'      " translator
 Plug 'mg979/vim-visual-multi'
 Plug 'tpope/vim-repeat'             " enable repeating supported plugin maps with "."
+Plug 'machakann/vim-highlightedyank' " flash what was yanked
 
 " Markdown
 "---------------------------------------------------------
@@ -501,6 +495,12 @@ Plug 'romainl/vim-cool'             " auto enable/disable search highlight
 " Plug 'brglng/vim-im-select'         " auto switch input method
 
 call plug#end()
+
+" vim-plug puts the plugin on 'runtimepath' only here, and a copy in ~/.vim/colors
+" would shadow it and go stale on :PlugUpdate.
+if !empty(globpath(&rtp, 'colors/onedark.vim'))
+    colorscheme onedark
+endif
 
 "---------------------
 " Plugin configuration
@@ -737,6 +737,10 @@ let g:VM_maps['Redo'] = '<C-r>'
 "---------------------------------------------------------
 " None
 
+" vim-highlightedyank
+"---------------------------------------------------------
+let g:highlightedyank_highlight_duration = 150
+
 " vim-markdown
 "---------------------------------------------------------
 " Disable the folding configuration
@@ -771,7 +775,6 @@ let b:table_mode_corner = '|'
 let g:coc_global_extensions = [
     \ 'coc-marketplace',
     \ 'coc-highlight',
-    \ 'coc-yank',
     \ 'coc-diagnostic',
     \ 'coc-gitignore',
     \ 'coc-snippets',
@@ -782,12 +785,10 @@ let g:coc_global_extensions = [
     \ 'coc-markdownlint',
     \ 'coc-markdown-preview-enhanced',
     \ 'coc-ci',
-    \ 'coc-sh',
     \ 'coc-clangd',
     \ 'coc-cmake',
     \ 'coc-python',
     \ 'coc-pyright',
-    \ 'coc-docker',
     \ ]
 
 " coc-extention: explorer
