@@ -68,6 +68,10 @@ fi
 # ------------------------------------------------------------------------------
 # Proxy
 proxy_set &>/dev/null
+# Tailscale: bypass the proxy (tailnet IPs + MagicDNS names)
+if [[ ${no_proxy:-} != *"100.64.0.0/10,.ts.net"* ]]; then
+    export no_proxy="${no_proxy:+${no_proxy},}100.64.0.0/10,.ts.net"
+fi
 
 # LC_ALL
 # "LC_ALL=C" will caused starship can't wrap command in a new line

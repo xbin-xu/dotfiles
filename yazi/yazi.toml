@@ -26,7 +26,7 @@ prepend_previewers = [
     # { url = "*/", run = 'piper -- eza -TL=3 --color=always --icons=always --group-directories-first --no-quotes "$1"' },
     # { url = "*.md", run = 'piper -- CLICOLOR_FORCE=1 glow -w=$w -s=dark "$1"' },
     { url = "*.{bin,exe}", run = 'piper -- hexyl --border=none --terminal-width=$w "$1"' },
-    { url = "*.{clangd,clang-format}", run = 'piper -- bat -p --color=always --theme=ansi -l yaml "$1"' },
+    { url = "*.{vimrc,clangd,clang-format}", run = 'piper -- bat -p --color=always --theme=ansi -l yaml "$1"' },
 
     { mime = "application/sqlite3", run = 'piper -- sqlite3 "$1" ".schema --indent"' },
 
