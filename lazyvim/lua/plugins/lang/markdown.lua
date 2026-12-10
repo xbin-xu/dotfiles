@@ -3,6 +3,16 @@ return {
   {
     "iamcco/markdown-preview.nvim",
     cmd = { "MarkdownPreviewToggle", "MarkdownPreview", "MarkdownPreviewStop" },
+    init = function()
+      if vim.env.REX_BLOCK and vim.fn.executable("rex") == 1 then
+        vim.g.mkdp_browserfunc = "RexMkdpOpenBrowser"
+        vim.cmd([[
+          function! RexMkdpOpenBrowser(url) abort
+            call jobstart(['rex', 'open', a:url])
+          endfunction
+        ]])
+      end
+    end,
     -- Install without yarn or npm
     build = function()
       require("lazy").load({ plugins = { "markdown-preview.nvim" } })

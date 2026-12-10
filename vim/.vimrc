@@ -448,6 +448,10 @@ endif
 " 'dir': '/path/to/herdr-splits.nvim'
 Plug 'xbin-xu/herdr-splits.nvim', { 'branch': 'feat/windows-support' , 'do': 'make build' }
 
+" Rex
+"---------------------------------------------------------
+" git-bash starts vim through MSYS's fork, so foreground.name is bash not vim.
+
 " Git GUI
 "---------------------------------------------------------
 Plug 'tpope/vim-fugitive'           " git interface

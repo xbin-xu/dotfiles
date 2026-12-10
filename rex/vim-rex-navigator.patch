@@ -1,0 +1,173 @@
+vim-rex-navigator: the local fix for its rex/ half.
+
+Rex cannot name an editor that git-bash started: MSYS's fork leaves it reported
+as bash.exe (from cmd.exe the same vim is named correctly), and the screen is no
+signature either -- vim, less and pi use the alternate screen, fzf and lazygit do
+not -- so the keys go by name, as vim-tmux-navigator does. A popup owns its keys
+because a floating layer gives Rex nothing to focus; lazygit stays out because in
+a tiled pane its ctrl+j and ctrl+k do nothing; and focus() carries a zoom along
+with the focus, because Rex ends a zoom when it moves. Move and resize keep their
+guard: zoom makes their geometry meaningless.
+
+yazi is the other way round: it is named, but nothing it starts is. So it counts
+only while the alternate screen is up -- its full-screen children keep it, the
+ctrl+s shell gives it back -- and both nvim and yazi send ctrl+hjkl back through
+vim_rex_focus, which is why the action carries the zoom too. Move and resize
+inside yazi go through the prefix: ctrl+a m, ctrl+a r.
+
+Apply after updating the plugin, to whichever checkout Rex reads:
+
+  git -C %LOCALAPPDATA%\nvim-data\lazy\vim-rex-navigator apply <this file>
+  git -C %USERPROFILE%\.vim\plugged\vim-rex-navigator apply <this file>
+diff --git a/rex/vim-rex-navigator.lua b/rex/vim-rex-navigator.lua
+index c0fea7f..adca3ca 100644
+--- a/rex/vim-rex-navigator.lua
++++ b/rex/vim-rex-navigator.lua
+@@ -1,13 +1,50 @@
+ local M = {}
+
+-local VIM = { vim = true, nvim = true }
+ local DIRECTIONS = { left = true, right = true, up = true, down = true }
+ local AXIS = { left = 'horizontal', right = 'horizontal', up = 'vertical', down = 'vertical' }
+ local STEP = { left = -1, right = 1, up = -1, down = 1 }
++-- These defaults exist on macOS only, so the unbinds never match elsewhere.
++local WINDOWS = package.config:sub(1, 1) == '\\'
++
++-- vim-tmux-navigator's rule: the program that reads the keys gets them.
++local EDITORS = { '^g?l?n?vim?x?$', '^g?view$', '^g?fzf$' }
++-- Rex never names what yazi runs, so yazi needs the alternate screen as well.
++local YAZI = '^yazi$'
+
+ local function is_vim(block_id)
+   local p = rex.block.call('com.superlogical.terminal', 'process', { block_id = block_id })
+-  return p ~= nil and p.foreground ~= nil and VIM[p.foreground.name] == true
++  if p == nil or p.foreground == nil then return false end
++
++  local name = (p.foreground.name or ''):lower():gsub('%.exe$', ''):gsub('%-wrapped$', ''):gsub('diff$', '')
++  for _, pattern in ipairs(EDITORS) do
++    if name:match(pattern) ~= nil then return true end
++  end
++  if name:match(YAZI) == nil then return false end
++
++  -- A full-screen child of yazi keeps the alternate screen; the ctrl+s shell
++  -- gives it back, and then Rex's own keys work again.
++  local modes = rex.block.call('com.superlogical.terminal', 'modes', { block_id = block_id })
++  return modes ~= nil and modes.screen == 'alternate'
++end
++
++-- focus_direction does nothing in a floating layer, so a popup's keys belong to
++-- the program inside it.
++local function is_floating(block_id)
++  for _, window in ipairs(rex.session.view({}).windows or {}) do
++    for _, layer in ipairs(window.layers or {}) do
++      if layer.kind == 'floating' then
++        for _, block in ipairs(layer.blocks or {}) do
++          if block.block_id == block_id then return true end
++        end
++      end
++    end
++  end
++
++  return false
++end
++
++local function owns_keys(block_id)
++  return is_floating(block_id) or is_vim(block_id)
+ end
+
+ local function active_window()
+@@ -125,18 +162,30 @@ local function swap_blocks(dir)
+ end
+
+ local function move(ctx, dir)
+-  if is_vim(ctx.block_id) then return false end
++  if owns_keys(ctx.block_id) then return false end
+   return swap_blocks(dir)
+ end
+
++-- Moving focus ends a zoom, so carry it to where the focus lands.
++local function focus_direction(dir, wrap)
++  local before = active_window()
++  local zoomed = before ~= nil and before.zoomed_block_id ~= nil
++  local from = before ~= nil and before.focused_block_id or nil
++
++  rex.session.focus_direction({ direction = dir, wrap = wrap })
++  if not zoomed then return end
++
++  local after = active_window()
++  if after ~= nil and after.focused_block_id ~= from then
++    rex.session.zoom_block({ block_id = after.focused_block_id, zoom = true })
++  end
++end
++
+ local function focus(ctx, dir, wrap)
+-  if is_vim(ctx.block_id) then return false end
++  if owns_keys(ctx.block_id) then return false end
+   if not DIRECTIONS[dir] then return end
+
+-  local window = active_window()
+-  if window == nil or window.zoomed_block_id then return end
+-
+-  rex.session.focus_direction({ direction = dir, wrap = wrap })
++  focus_direction(dir, wrap)
+   return true
+ end
+
+@@ -192,12 +241,12 @@ local function resize_split(dir, amount)
+ end
+
+ local function resize(ctx, dir, amount)
+-  if is_vim(ctx.block_id) then return false end
++  if owns_keys(ctx.block_id) then return false end
+   return resize_split(dir, amount)
+ end
+
+ local function close(ctx)
+-  if is_vim(ctx.block_id) then return false end
++  if owns_keys(ctx.block_id) then return false end
+   rex.call('block.close', { session_id = ctx.session_id, block_id = ctx.block_id })
+   return true
+ end
+@@ -210,10 +259,12 @@ function M.setup(opts)
+   local close_key = (opts.close == nil or opts.close == true) and 'cmd+w' or opts.close
+
+   if opts.focus ~= false then
+-    rex.unbind('opt+cmd+left', 'pane.focus.left')
+-    rex.unbind('opt+cmd+down', 'pane.focus.down')
+-    rex.unbind('opt+cmd+up', 'pane.focus.up')
+-    rex.unbind('opt+cmd+right', 'pane.focus.right')
++    if not WINDOWS then
++      rex.unbind('opt+cmd+left', 'pane.focus.left')
++      rex.unbind('opt+cmd+down', 'pane.focus.down')
++      rex.unbind('opt+cmd+up', 'pane.focus.up')
++      rex.unbind('opt+cmd+right', 'pane.focus.right')
++    end
+
+     rex.bind(opts.focus_left or 'opt+cmd+left', function(ctx) return focus(ctx, 'left', focus_wrap) end)
+     rex.bind(opts.focus_down or 'opt+cmd+down', function(ctx) return focus(ctx, 'down', focus_wrap) end)
+@@ -222,10 +273,12 @@ function M.setup(opts)
+   end
+
+   if opts.move ~= false then
+-    rex.unbind('shift+opt+cmd+left', 'pane.move.left')
+-    rex.unbind('shift+opt+cmd+down', 'pane.move.down')
+-    rex.unbind('shift+opt+cmd+up', 'pane.move.up')
+-    rex.unbind('shift+opt+cmd+right', 'pane.move.right')
++    if not WINDOWS then
++      rex.unbind('shift+opt+cmd+left', 'pane.move.left')
++      rex.unbind('shift+opt+cmd+down', 'pane.move.down')
++      rex.unbind('shift+opt+cmd+up', 'pane.move.up')
++      rex.unbind('shift+opt+cmd+right', 'pane.move.right')
++    end
+
+     rex.bind(opts.move_left or 'shift+opt+cmd+left', function(ctx) return move(ctx, 'left') end)
+     rex.bind(opts.move_down or 'shift+opt+cmd+down', function(ctx) return move(ctx, 'down') end)
+@@ -247,7 +300,7 @@ function M.setup(opts)
+     name = 'vim_rex_focus',
+     title = 'Focus Neighbouring Rex Pane',
+     args = { direction = 'string' },
+-    run = function(ctx, args) rex.session.focus_direction({ direction = args.direction, wrap = focus_wrap }) end,
++    run = function(_, args) focus_direction(args.direction, focus_wrap) end,
+   })
+
+   rex.action({
