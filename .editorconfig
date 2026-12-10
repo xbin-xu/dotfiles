@@ -36,6 +36,7 @@ indent_style = space
 [*.lua]
 indent_size = 2
 indent_style = space
+max_line_length = 120
 
 # Json
 [lazyvim/*.json]

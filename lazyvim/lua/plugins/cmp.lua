@@ -8,7 +8,7 @@ return {
       return {}
     end,
     config = function()
-      local real_config = vim.loop.fs_realpath(vim.fn.stdpath("config"))
+      local real_config = vim.uv.fs_realpath(vim.fn.stdpath("config"))
       local snippets_dir = vim.fn.fnamemodify(real_config, ":h") .. "/vscode/snippets"
       for _, file in ipairs(vim.fn.glob(snippets_dir .. "/*.code-snippets", true, true)) do
         require("luasnip.loaders.from_vscode").load_standalone({ path = file })

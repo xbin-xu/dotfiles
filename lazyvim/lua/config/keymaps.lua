@@ -1,3 +1,4 @@
+---@diagnostic disable: undefined-global
 -- Keymaps are automatically loaded on the VeryLazy event
 -- Default keymaps that are always set: https://github.com/LazyVim/LazyVim/blob/main/lua/lazyvim/config/keymaps.lua
 -- Add any additional keymaps here
@@ -14,7 +15,6 @@ local map = LazyVim.safe_keymap_set
 -- map("i", "jk", "<esc>", { desc = "<Esc>" })
 
 -- Quit & Save
--- TODO: conflict keymaps `<leader>d`, `<leader>q` and `<leader>w`
 map("n", "<leader>q", "<cmd>q!<cr>", { desc = "Quit" })
 -- map("n", "<leader>q", "<cmd>bdelete<cr>", { desc = "Close file" })
 map("n", "<leader>w", "<cmd>w<cr><esc>", { desc = "Write file" })
@@ -87,3 +87,8 @@ end
 
 -- Toggle
 Snacks.toggle.option("autochdir", { name = "Autochdir" }):map("<leader>u/")
+
+-- Multicursor
+map("n", "<leader>uM", function()
+  vim.api.nvim_buf_clear_namespace(0, vim.api.nvim_create_namespace("nvim.multicursor"), 0, -1)
+end, { desc = "Clear multicursors" })

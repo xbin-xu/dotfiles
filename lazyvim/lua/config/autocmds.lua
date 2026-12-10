@@ -32,7 +32,8 @@ vim.api.nvim_create_autocmd({ "WinLeave" }, {
 vim.api.nvim_create_autocmd({ "BufEnter" }, {
   group = augroup("continue_comment"),
   callback = function()
-    vim.opt.formatoptions = vim.opt.formatoptions - "o" + "r"
+    vim.opt.formatoptions = vim.opt.formatoptions - "o"
+    vim.opt.formatoptions = vim.opt.formatoptions + "r"
   end,
 })
 

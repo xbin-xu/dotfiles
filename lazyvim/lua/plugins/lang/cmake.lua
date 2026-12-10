@@ -1,6 +1,17 @@
 return {
   {
     "Civitasv/cmake-tools.nvim",
+    specs = {
+      {
+        "folke/which-key.nvim",
+        optional = true,
+        opts = {
+          spec = {
+            { "<leader>C", icon = { icon = "", color = "cyan" }, group = "cmake" },
+          },
+        },
+      },
+    },
     keys = {
       { "<leader>Ck", "<cmd>CMakeSelectKit<cr>", desc = "Select kit" },
       { "<leader>Cv", "<cmd>CMakeSelectBuildType<cr>", desc = "Select build type" },
@@ -19,15 +30,5 @@ return {
       { "<leader>CC", "<cmd>CMakeClose<cr>", desc = "Close" },
     },
     opts = {},
-  },
-
-  -- which-key
-  {
-    "folke/which-key.nvim",
-    opts = {
-      spec = {
-        { "<leader>C", group = "+cmake" },
-      },
-    },
   },
 }
