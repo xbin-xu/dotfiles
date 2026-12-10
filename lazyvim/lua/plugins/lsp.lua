@@ -5,11 +5,13 @@ return {
   {
     "neovim/nvim-lspconfig",
     opts = {
+      inlay_hints = { enabled = false },
       servers = {
         ["*"] = {
+          -- stylua: ignore
           keys = {
-            { "<leader>ci", "<cmd>Telescope lsp_incoming_calls<cr>", desc = "Incoming calls", has = "callHierarchy" },
-            { "<leader>co", "<cmd>Telescope lsp_outgoing_calls<cr>", desc = "Outgoing calls", has = "callHierarchy" },
+            { "<leader>ci", function() Snacks.picker.lsp_incoming_calls() end, desc = "Incoming calls", has = "callHierarchy" },
+            { "<leader>co", function() Snacks.picker.lsp_outgoing_calls() end, desc = "Outgoing calls", has = "callHierarchy" },
           },
         },
         vimls = {},
