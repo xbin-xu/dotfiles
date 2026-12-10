@@ -120,16 +120,18 @@ exist_cmd yazi && {
 # herdr
 exist_cmd herdr && {
     eval "$(herdr completions bash)"
+}
 
-    # herdr can't see Git Bash's cd, so report the real cwd via OSC 7
-    if [ -n "${HERDR_PANE_ID:-}" ] && exist_cmd cygpath; then
-        function __herdr_osc7() {
+# OSC7
+exist_cmd cygpath && {
+    if { [ -n "${HERDR_PANE_ID:-}" ] || [ "${TERM_PROGRAM:-}" = "rex" ]; }; then
+        function __bash_osc7() {
             \builtin local -r retval="$?"
-            printf '\e]7;file:///%s\a' "$(cygpath -m "$PWD")"
+            printf '\e]7;file://%s/%s\a' "localhost" "$(cygpath -m "$PWD")"
             return "${retval}"
         }
-        if [[ ${PROMPT_COMMAND:-} != *"__herdr_osc7"* ]]; then
-            PROMPT_COMMAND="__herdr_osc7${PROMPT_COMMAND:+;${PROMPT_COMMAND#;}}"
+        if [[ ${PROMPT_COMMAND:-} != *"__bash_osc7"* ]]; then
+            PROMPT_COMMAND="__bash_osc7${PROMPT_COMMAND:+;${PROMPT_COMMAND#;}}"
         fi
     fi
 }

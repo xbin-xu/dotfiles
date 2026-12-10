@@ -23,12 +23,13 @@
 | `Ctrl+k` | `Up`     | navigation up    |
 | `Ctrl+l` | `Right`  | navigation right |
 
-## 3. Herdr: Simulate switch_ascii_input_source_in_prefix
+## 3. herdr and Rex: switch the IME while a prefix is pending
 
-| Key            | Map to                      |
-| -------------- | --------------------------- |
-| `Ctrl+a`       | `Ctrl+a` && switchIME("EN") |
-| `Ctrl+a` twice | restore previous IME mode   |
+| Key            | Map to                               |
+| -------------- | ------------------------------------ |
+| `Ctrl+a`       | switchIME("EN")                      |
+| `Ctrl+a` twice | restore the previous IME mode        |
+| any other key  | only clear the mirror, IME untouched |
 
 [AHK]: https://www.autohotkey.com/
 [AHK v2 中文文档]: https://wyagd001.github.io/v2/docs/

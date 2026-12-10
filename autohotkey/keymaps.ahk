@@ -104,28 +104,33 @@ setIMEConversionMode(language, layout := "微软拼音") {
 #HotIf
 
 ; ==============================================================================
-; 3. Herdr: Simulate switch_ascii_input_source_in_prefix
+; 3. Prefix keys (herdr and Rex): switch the IME to EN while one is pending
 ; ==============================================================================
-; Herdr prefix mode with no timeout.
-;   1st prefix    -> enter prefix mode
-;   prefix again  -> herdr sends a literal prefix to the pane, exits prefix
-;   any other key -> herdr consumes it as the command, exits prefix
-; This script never intercepts or re-sends keys. One InputHook observes every
-; keydown and mirrors herdrInPrefix; all IME work is deferred ~10ms via
-; SetTimer so it can never race the in-flight keystroke:
-;   1st prefix    -> record the IME state, switch to EN
-;   prefix again  -> restore the recorded state
-;   any other key -> only clear the flag, IME untouched
+; Neither mux times out waiting for the key after its prefix, and that key is
+; usually bare (h, s, [, 1, and Rex's mode keys), so a Chinese IME eats it
+; before the mux's keymap ever sees it. Mirror the pending state and flip the
+; IME; keys are never intercepted or re-sent, and IME work is deferred ~10ms so
+; it cannot race the in-flight keystroke:
+;   prefix        -> record the IME state, switch to EN
+;   prefix again  -> the mux sends a literal prefix to the pane, restore it
+;   any other key -> only clear the flag, IME untouched, so Rex's modes
+;                    (prefix+r resize, prefix+m move, prefix+[ copy) stay in EN
 ; Bare modifiers are invisible to terminals (CapsLock counts as one because
-; section 0 remaps it to Ctrl); Alt/Win combos other than the configured
-; prefix don't reliably reach herdr, so they are ignored.
+; section 0 remaps it to Ctrl), and Alt/Win chords other than the prefix don't
+; reliably reach the mux, so both are ignored.
+; win is an AHK window title; Rex's title changes with the session and
+; directory, so it is matched by executable.
 
-global herdrWinTitle := A_ComputerName ": "
-global herdrInPrefix := false ; mirror of herdr's prefix mode
-global herdrIMEWasZH := false ; IME was ZH when entering prefix mode
-global herdrIMEDelayMs := 10  ; defer IME work: deliver the in-flight key first
-global herdrPrefix := "ctrl+a" ; keep in sync with herdr config [keys] prefix
-global herdrPfx := herdrParsePrefix(herdrPrefix) ; parsed once: {vk, mods}
+global pfxDelayMs := 10 ; defer IME work: deliver the in-flight key first
+global pfxOwners := [
+	{ name: "herdr", win: A_ComputerName ": ", prefix: "ctrl+a" },
+	{ name: "rex", win: "ahk_exe rex.exe", prefix: "ctrl+a" },
+]
+for _, owner in pfxOwners {
+	owner.pfx := pfxParse(owner.prefix) ; {vk, mods}, parsed once
+	owner.pending := false             ; mirror of the mux's prefix state
+	owner.wasZH := false               ; IME was ZH when the prefix was pressed
+}
 
 global MODIFIER_VKS := Map(
 	GetKeyVK("LCtrl"), true, GetKeyVK("RCtrl"), true,
@@ -135,11 +140,11 @@ global MODIFIER_VKS := Map(
 	GetKeyVK("CapsLock"), true, ; remapped to Ctrl in section 0
 )
 
-; "ctrl+a" in herdr's own config syntax -> {vk, mods}, parsed once at
-; startup. Also accepts "alt+a", "f12", "-", ... ; modifier names:
+; "ctrl+a" in the mux's own spelling -> {vk, mods}, parsed once at startup.
+; Also accepts "alt+a", "f12", "-", ... ; modifier names:
 ; ctrl/shift/alt/win (win also answers to super/cmd/meta).
-; mods come out in herdrMods()'s canonical order regardless of input order.
-herdrParsePrefix(prefix) {
+; mods come out in pfxMods()'s canonical order regardless of input order.
+pfxParse(prefix) {
 	parts := StrSplit(prefix, "+")
 	key := Trim(parts.Pop())
 	c := false, s := false, a := false, w := false
@@ -149,18 +154,18 @@ herdrParsePrefix(prefix) {
 			case "shift": s := true
 			case "alt": a := true
 			case "win", "super", "cmd", "meta": w := true
-			default: throw ValueError('herdrPrefix: unknown modifier "' m '"')
+			default: throw ValueError('pfx prefix: unknown modifier "' m '"')
 		}
 	}
 	vk := GetKeyVK(key)
 	if (!vk) {
-		throw ValueError('herdrPrefix: unknown key "' key '"')
+		throw ValueError('pfx prefix: unknown key "' key '"')
 	}
 	mods := (c ? "^" : "") (s ? "+" : "") (a ? "!" : "") (w ? "#" : "")
 	return { vk: vk, mods: mods }
 }
 
-herdrMods() {
+pfxMods() {
 	mods := ""
 	if (GetKeyState("Ctrl"))
 		mods .= "^"
@@ -173,10 +178,19 @@ herdrMods() {
 	return mods
 }
 
-herdrObserveKey(_ih, vk, _sc) {
-	global herdrInPrefix, herdrIMEDelayMs
+; the mux whose window has focus, or "" for every window this section ignores
+pfxOwner() {
+	for _, owner in pfxOwners {
+		if (WinActive(owner.win)) {
+			return owner
+		}
+	}
+	return ""
+}
 
-	if (!WinActive(herdrWinTitle)) {
+pfxObserveKey(_ih, vk, _sc) {
+	owner := pfxOwner()
+	if (!owner) {
 		return
 	}
 
@@ -184,49 +198,47 @@ herdrObserveKey(_ih, vk, _sc) {
 		return
 	}
 
-	if (vk = herdrPfx.vk && herdrMods() = herdrPfx.mods) {
+	if (vk = owner.pfx.vk && pfxMods() = owner.pfx.mods) {
 		hwnd := WinExist("A")
-		if (herdrInPrefix) {
-			herdrInPrefix := false
-			SetTimer(() => herdrRestoreIME(hwnd), -herdrIMEDelayMs)
+		if (owner.pending) {
+			owner.pending := false
+			SetTimer(() => pfxRestoreIME(owner, hwnd), -pfxDelayMs)
 		} else {
-			herdrInPrefix := true
-			SetTimer(() => herdrEnterPrefixIME(hwnd), -herdrIMEDelayMs)
+			owner.pending := true
+			SetTimer(() => pfxEnterIME(owner, hwnd), -pfxDelayMs)
 		}
 		return
 	}
 
 	; other Alt/Win chords are skipped: the OS/shell eats the common ones
-	; (alt+tab, win+d) and herdr's config docs call the rest unreliable
+	; (alt+tab, win+d) and the muxes' config docs call the rest unreliable
 	if (GetKeyState("LAlt") || GetKeyState("RAlt") || GetKeyState("LWin") || GetKeyState("RWin")) {
 		return
 	}
 
-	; herdr consumes this key and leaves prefix mode
-	herdrInPrefix := false
+	; the mux consumes this key and leaves its prefix state
+	owner.pending := false
 }
 
-herdrEnterPrefixIME(hwnd) {
-	global herdrIMEWasZH
+pfxEnterIME(owner, hwnd) {
 	if (WinExist("A") != hwnd) {
 		return ; focus already moved on: never IME-switch a foreign window
 	}
 	try {
-		herdrIMEWasZH := isMicrosoftPinyinLayout() && getIMEConversionMode() = 1025
+		owner.wasZH := isMicrosoftPinyinLayout() && getIMEConversionMode() = 1025
 		switchIME("EN")
 	} catch {
 	}
 }
 
-herdrRestoreIME(hwnd) {
-	global herdrIMEWasZH
+pfxRestoreIME(owner, hwnd) {
 	if (WinExist("A") != hwnd) {
 		return
 	}
-	if (herdrIMEWasZH) {
+	if (owner.wasZH) {
 		switchIME("ZH")
 	}
-	herdrIMEWasZH := false
+	owner.wasZH := false
 }
 
 ; V = pass keys through untouched
@@ -234,5 +246,5 @@ herdrRestoreIME(hwnd) {
 ; I1 = ignore this script's own Send
 ih := InputHook("V L0 I1")
 ih.KeyOpt("{All}", "N") ; KeyOpt N = notify non-text keys too
-ih.OnKeyDown := herdrObserveKey
+ih.OnKeyDown := pfxObserveKey
 ih.Start()

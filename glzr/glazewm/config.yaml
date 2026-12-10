@@ -212,6 +212,7 @@ window_rules:
   - commands: ["move --workspace 1", "focus --workspace 1"]
     match:
       - window_process: { regex: "WindowsTerminal" }
+      - window_process: { regex: "rex" }
   - commands: ["move  --workspace 2", "focus  --workspace 2"]
     match:
       - window_process: { regex: "nvim-qt|neovide|Code" }

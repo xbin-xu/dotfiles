@@ -11,6 +11,11 @@ prepend_keymap = [
     # Open editor (code/neovide) here
     { on = "<C-o>", run = 'shell "code %d"', desc = "Open vscode(CWD)" },
     # { on = "<C-o>", run = 'shell "neovide %d"', desc = "Open neovide(CWD)" },
+    # Navigate if in Rex
+    { on = "<C-h>", run = "plugin rex-nav left", desc = "Focus pane left" },
+    { on = "<C-j>", run = "plugin rex-nav down", desc = "Focus pane down" },
+    { on = "<C-k>", run = "plugin rex-nav up", desc = "Focus pane up" },
+    { on = "<C-l>", run = "plugin rex-nav right", desc = "Focus pane right" },
 
     # Smart-enter
     { on = "l", run = "plugin smart-enter", desc = "Enter the child directory, or open the file" },

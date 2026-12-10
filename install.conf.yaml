@@ -18,6 +18,7 @@
     ~/.config/herdr/config.toml: herdr/config.toml
     ~/.config/nvim: lazyvim
     ~/.config/neovide: neovide
+    ~/.config/rex: rex
     ~/.config/starship.toml: starship/starship.toml
     ~/.config/wezterm: wezterm
     ~/.config/yazi:
@@ -65,6 +66,9 @@
       if: bash -c "uname -s | grep -iqE 'msys|mingw'"
     $APPDATA/neovide:
       path: neovide
+      if: bash -c "uname -s | grep -iqE 'msys|mingw'"
+    $APPDATA/rex:
+      path: rex
       if: bash -c "uname -s | grep -iqE 'msys|mingw'"
     $APPDATA/yazi/config:
       glob: true
